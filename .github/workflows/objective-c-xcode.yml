@@ -1,0 +1,55 @@
+name: Build WQFiles.ipa
+
+on:
+  workflow_dispatch:
+    inputs:
+      hotdog_entitlements:
+        description: "Build with entitlements-hotd0g.plist (adds Siri entitlement) instead of the default entitlements.plist"
+        type: boolean
+        default: false
+      skip_preflight:
+        description: "Skip the host regression suite before packaging (WQ_SKIP_PREFLIGHT=1)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+
+jobs:
+  build:
+    # Needs a full Xcode install (not just Command Line Tools): WQShortcuts.swift
+    # and its App Intents metadata are compiled with Xcode's
+    # appintentsmetadataprocessor, which the CLT image doesn't ship.
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -p && xcodebuild -version
+
+      - name: Run regression tests
+        if: ${{ github.event.inputs.skip_preflight != 'true' }}
+        run: ./tests/run_all_tests.sh
+
+      - name: Build WQFiles.ipa
+        env:
+          WQ_ENTITLEMENTS: ${{ github.event.inputs.hotdog_entitlements == 'true' && 'entitlements-hotd0g.plist' || '' }}
+          # build.sh runs its own preflight by default; skip the double run
+          # when the step above already did it (or was asked to skip it).
+          WQ_SKIP_PREFLIGHT: "1"
+        run: ./build.sh
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WQFiles-ipa
+          path: WQFiles.ipa
+          if-no-files-found: error

@@ -26,7 +26,7 @@ jobs:
     # Needs a full Xcode install (not just Command Line Tools): WQShortcuts.swift
     # and its App Intents metadata are compiled with Xcode's
     # appintentsmetadataprocessor, which the CLT image doesn't ship.
-    runs-on: macos-26-large
+    runs-on: macos-26
 
     steps:
       - name: Checkout
